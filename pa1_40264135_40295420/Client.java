@@ -1,4 +1,3 @@
-
 import java.util.Scanner;
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
@@ -15,8 +14,9 @@ import java.util.InputMismatchException;
  * @author Kerly Titus
  */
 
-public class Client { 
-    
+public class Client implements Runnable { 
+    private static final boolean DEBUG = false;
+
     private static int numberOfTransactions;   		/* Number of transactions to process */
     private static int maxNbTransactions;      		/* Maximum number of transactions */
     private static Transactions [] transaction; 	/* Transactions to be processed */
@@ -139,7 +139,7 @@ public class Client {
         }
         setNumberOfTransactions(i);		/* Record the number of transactions processed */
         
-        System.out.println("\n DEBUG : Client.readTransactions() - " + getNumberOfTransactions() + " transactions processed");
+        if (DEBUG)System.out.println("\n DEBUG : Client.readTransactions() - " + getNumberOfTransactions() + " transactions processed");
         
         inputStream.close( );
 
@@ -161,11 +161,14 @@ public class Client {
          
          while (i < getNumberOfTransactions())
          {  
-            // while( objNetwork.getInBufferStatus().equals("full") );     /* Alternatively, busy-wait until the network input buffer is available */
+           while( objNetwork.getInBufferStatus().equals("full")) {
+                //busy wait + yield
+                Thread.yield();
+           } 
                                              	
             transaction[i].setTransactionStatus("sent");   /* Set current transaction status */
            
-            System.out.println("\n DEBUG : Client.sendTransactions() - sending transaction on account " + transaction[i].getAccountNumber());
+            if (DEBUG)System.out.println("\n DEBUG : Client.sendTransactions() - sending transaction on account " + transaction[i].getAccountNumber());
             
             objNetwork.send(transaction[i]);                            /* Transmit current transaction */
             i++;
@@ -189,11 +192,13 @@ public class Client {
          
          while (i < getNumberOfTransactions())
          {     
-        	 // while( objNetwork.getOutBufferStatus().equals("empty"));  	/* Alternatively, busy-wait until the network output buffer is available */
+        	 while (objNetwork.getOutBufferStatus().equals("empty")) {
+                Thread.yield();
+            }
                                                                         	
             objNetwork.receive(transact);                               	/* Receive updated transaction from the network buffer */
             
-            System.out.println("\n DEBUG : Client.receiveTransactions() - receiving updated transaction on account " + transact.getAccountNumber());
+            if (DEBUG)System.out.println("\n DEBUG : Client.receiveTransactions() - receiving updated transaction on account " + transact.getAccountNumber());
             
             System.out.println(transact);                               	/* Display updated transaction */    
             i++;
@@ -225,6 +230,20 @@ public class Client {
     	Transactions transact = new Transactions();
     	long sendClientStartTime, sendClientEndTime, receiveClientStartTime, receiveClientEndTime;
     
-	/* Implement the code for the run method */
+        if(getClientOperation().equals("sending"))
+        {
+        	long start = System.currentTimeMillis();
+        	sendTransactions();
+        	long end = System.currentTimeMillis();
+        	System.out.println("\n Client sending thread time : " + (end - start));
+        }
+        else
+        {
+        	long start = System.currentTimeMillis();
+        	receiveTransactions(transact);
+        	long end = System.currentTimeMillis();
+        	System.out.println("\n Client receiving thread time: " + (end - start));
+        }
+        objNetwork.disconnect(objNetwork.getClientIP());
     }
 }

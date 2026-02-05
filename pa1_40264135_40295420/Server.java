@@ -15,8 +15,9 @@ import java.util.InputMismatchException;
  * @author Kerly Titus
  */
 
-public class Server {
-  
+public class Server implements Runnable {
+    private static final boolean DEBUG = false;
+
 	int numberOfTransactions;         /* Number of transactions handled by the server */
 	int numberOfAccounts;             /* Number of accounts stored in the server */
 	int maxNbAccounts;                /* maximum number of transactions */
@@ -99,7 +100,7 @@ public class Server {
       * @return maxNbAccounts
       * @param
       */
-      public int getmMxNbAccounts()
+      public int getMaxNbAccounts()
       {
           return maxNbAccounts;
       }
@@ -155,7 +156,7 @@ public class Server {
         }
         setNumberOfAccounts(i);			/* Record the number of accounts processed */
         
-        System.out.println("\n DEBUG : Server.initializeAccounts() " + getNumberOfAccounts() + " accounts processed");
+        if (DEBUG) System.out.println("\n DEBUG : Server.initializeAccounts() " + getNumberOfAccounts() + " accounts processed");
         
         inputStream.close( );
      }
@@ -190,64 +191,68 @@ public class Server {
      * @param trans
      */
      public boolean processTransactions(Transactions trans)
-     {   int accIndex;             	/* Index position of account to update */
-         double newBalance; 		/* Updated account balance */
-              
-         /* Process the accounts until the client disconnects */
-         while ((!objNetwork.getClientConnectionStatus().equals("disconnected")))
-         { 
-        	 /* while( (objNetwork.getInBufferStatus().equals("empty"))); */  /* Alternatively, busy-wait until the network input buffer is available */
-        	 
-        	 if (!objNetwork.getInBufferStatus().equals("empty"))
-        	 {
-        		 System.out.println("\n DEBUG : Server.processTransactions() - transferring in account " + trans.getAccountNumber());
-        		 
-        		 objNetwork.transferIn(trans);                              /* Transfer a transaction from the network input buffer */
-             
-        		 accIndex = findAccount(trans.getAccountNumber());
-        		 /* Process deposit operation */
-        		 if (trans.getOperationType().equals("DEPOSIT"))
-        		 {
-        			 newBalance = deposit(accIndex, trans.getTransactionAmount()); 
-        			 trans.setTransactionBalance(newBalance);
-        			 trans.setTransactionStatus("done");
-        			 
-        			 System.out.println("\n DEBUG : Server.processTransactions() - Deposit of " + trans.getTransactionAmount() + " in account " + trans.getAccountNumber());
-        		 }
-        		 else
-        			 /* Process withdraw operation */
-        			 if (trans.getOperationType().equals("WITHDRAW"))
-        			 {
-        				 newBalance = withdraw(accIndex, trans.getTransactionAmount());
-        				 trans.setTransactionBalance(newBalance);
-        				 trans.setTransactionStatus("done");
-        				 
-        				 System.out.println("\n DEBUG : Server.processTransactions() - Withdrawal of " + trans.getTransactionAmount() + " from account " + trans.getAccountNumber());
-        			 }
-        			 else
-        				 /* Process query operation */
-        				 if (trans.getOperationType().equals("QUERY"))
-        				 {
-                            newBalance = query(accIndex);
-                            trans.setTransactionBalance(newBalance);
-                            trans.setTransactionStatus("done");
-                            
-                            System.out.println("\n DEBUG : Server.processTransactions() - Obtaining balance from account" + trans.getAccountNumber());
-        				 } 
-        		        		 
-        		 // while( (objNetwork.getOutBufferStatus().equals("full"))); /* Alternatively,  busy-wait until the network output buffer is available */
-                                                           
-        		 System.out.println("\n DEBUG : Server.processTransactions() - transferring out account " + trans.getAccountNumber());
-        		 
-        		 objNetwork.transferOut(trans);                            		/* Transfer a completed transaction from the server to the network output buffer */
-        		 setNumberOfTransactions( (getNumberOfTransactions() +  1) ); 	/* Count the number of transactions processed */
-        	 }
-         }
-         
-         System.out.println("\n DEBUG : Server.processTransactions() - " + getNumberOfTransactions() + " accounts updated");
-              
-         return true;
-     }
+{
+    int accIndex;
+    double newBalance;
+
+    // Keep processing until client disconnects AND input buffer is empty
+    while (true)
+    {
+        //if input buffer is empty, yield (and also stop if client disconnected)
+        while (objNetwork.getInBufferStatus().equals("empty") &&
+               !objNetwork.getClientConnectionStatus().equals("disconnected"))
+        {
+            Thread.yield();
+        }
+
+        //if client disconnected AND nothing left to process, we break
+        if (objNetwork.getClientConnectionStatus().equals("disconnected") &&
+            objNetwork.getInBufferStatus().equals("empty"))
+        {
+            break;
+        }
+
+        //if there is something, take it
+        if (!objNetwork.getInBufferStatus().equals("empty"))
+        {
+            objNetwork.transferIn(trans);
+
+            accIndex = findAccount(trans.getAccountNumber());
+
+            if (trans.getOperationType().equals("DEPOSIT"))
+            {
+                newBalance = deposit(accIndex, trans.getTransactionAmount());
+                trans.setTransactionBalance(newBalance);
+                trans.setTransactionStatus("done");
+            }
+            else if (trans.getOperationType().equals("WITHDRAW"))
+            {
+                newBalance = withdraw(accIndex, trans.getTransactionAmount());
+                trans.setTransactionBalance(newBalance);
+                trans.setTransactionStatus("done");
+            }
+            else if (trans.getOperationType().equals("QUERY"))
+            {
+                newBalance = query(accIndex);
+                trans.setTransactionBalance(newBalance);
+                trans.setTransactionStatus("done");
+            }
+
+            // Wait if output buffer is full
+            while (objNetwork.getOutBufferStatus().equals("full"))
+            {
+                Thread.yield();
+            }
+
+            objNetwork.transferOut(trans);
+            setNumberOfTransactions(getNumberOfTransactions() + 1);
+        }
+    }
+
+    if (DEBUG) System.out.println("\n DEBUG : Server.processTransactions() - " + getNumberOfTransactions() + " transactions processed");
+    return true;
+}
+
          
     /** 
      * Processing of a deposit operation in an account
@@ -299,11 +304,6 @@ public class Server {
      {	
     	 return ("\n server IP " + objNetwork.getServerIP() + "connection status " + objNetwork.getServerConnectionStatus() + "Number of accounts " + getNumberOfAccounts());
      }
-     
-     /* *********************************************************************************************************************************************
-      * TODO : implement the method Run() to execute the server thread				 																*
-      * *********************************************************************************************************************************************/
-     
     /**
      * Code for the run method
      * 
@@ -314,12 +314,15 @@ public class Server {
     {   Transactions trans = new Transactions();
     	long serverStartTime, serverEndTime;
 
-    	System.out.println("\n DEBUG : Server.run() - starting server thread " + objNetwork.getServerConnectionStatus());
+    	if (DEBUG) System.out.println("\n DEBUG : Server.run() - starting server thread " + objNetwork.getServerConnectionStatus());
     	
-    	/* Implement the code for the run method */
+    	serverStartTime = System.currentTimeMillis();
+        processTransactions(trans);
+        serverEndTime = System.currentTimeMillis();
         
         System.out.println("\n Terminating server thread - " + " Running time " + (serverEndTime - serverStartTime) + " milliseconds");
-           
+         // Disconnect server after it finishes processing
+        objNetwork.disconnect(objNetwork.getServerIP());
     }
 }
 
