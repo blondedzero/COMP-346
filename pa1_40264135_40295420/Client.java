@@ -15,7 +15,10 @@ import java.util.InputMismatchException;
  */
 
 public class Client implements Runnable { 
+    public static boolean USE_YIELD = false;
     private static final boolean DEBUG = false;
+    public static long sendTime = 0;
+    public static long receiveTime = 0;
 
     private static int numberOfTransactions;   		/* Number of transactions to process */
     private static int maxNbTransactions;      		/* Maximum number of transactions */
@@ -98,7 +101,13 @@ public class Client implements Runnable {
 	 { 
 	     clientOperation = operation;
 	 }
-         
+     private void spin() {
+    if (USE_YIELD) {
+        Thread.yield();
+    } else {
+        try { Thread.sleep(0); } catch (InterruptedException e) {}
+        }
+    }
     /** 
      * Reading of the transactions from an input file
      * 
@@ -162,8 +171,7 @@ public class Client implements Runnable {
          while (i < getNumberOfTransactions())
          {  
            while( objNetwork.getInBufferStatus().equals("full")) {
-                //busy wait + yield
-                Thread.yield();
+                spin();
            } 
                                              	
             transaction[i].setTransactionStatus("sent");   /* Set current transaction status */
@@ -193,7 +201,7 @@ public class Client implements Runnable {
          while (i < getNumberOfTransactions())
          {     
         	 while (objNetwork.getOutBufferStatus().equals("empty")) {
-                Thread.yield();
+                spin();
             }
                                                                         	
             objNetwork.receive(transact);                               	/* Receive updated transaction from the network buffer */
@@ -228,22 +236,21 @@ public class Client implements Runnable {
     public void run()
     {   
     	Transactions transact = new Transactions();
-    	long sendClientStartTime, sendClientEndTime, receiveClientStartTime, receiveClientEndTime;
     
         if(getClientOperation().equals("sending"))
         {
         	long start = System.currentTimeMillis();
         	sendTransactions();
         	long end = System.currentTimeMillis();
-        	System.out.println("\n Client sending thread time : " + (end - start));
+            sendTime = end - start;
+            objNetwork.disconnect(objNetwork.getClientIP());
         }
         else
         {
         	long start = System.currentTimeMillis();
         	receiveTransactions(transact);
         	long end = System.currentTimeMillis();
-        	System.out.println("\n Client receiving thread time: " + (end - start));
+        	receiveTime = end - start;
         }
-        objNetwork.disconnect(objNetwork.getClientIP());
     }
 }

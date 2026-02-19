@@ -39,5 +39,11 @@ public class Driver {
         } catch (InterruptedException e) {
             System.out.println("Driver interrupted");
         }
+        System.out.println("\n================ EXECUTION TIMES ================");
+        System.out.println("Client Sending Thread  : " + Client.sendTime + " ms");
+        System.out.println("Server Thread          : " + Server.serverTime + " ms");
+        System.out.println("Client Receiving Thread: " + Client.receiveTime + " ms");
+        System.out.println("=================================================");
+
     }
 }

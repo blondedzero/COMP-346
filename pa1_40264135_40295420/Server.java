@@ -16,7 +16,10 @@ import java.util.InputMismatchException;
  */
 
 public class Server implements Runnable {
+    public static boolean USE_YIELD = false;
     private static final boolean DEBUG = false;
+
+    public static long serverTime = 0;
 
 	int numberOfTransactions;         /* Number of transactions handled by the server */
 	int numberOfAccounts;             /* Number of accounts stored in the server */
@@ -115,7 +118,13 @@ public class Server implements Runnable {
       { 
     	  maxNbAccounts = nbOfAcc;
       }
-
+      private void spin() {
+    if (USE_YIELD) {
+        Thread.yield();
+    } else {
+        try { Thread.sleep(0); } catch (InterruptedException e) {}
+        }
+    }
     /** 
      * Initialization of the accounts from an input file
      * 
@@ -202,7 +211,7 @@ public class Server implements Runnable {
         while (objNetwork.getInBufferStatus().equals("empty") &&
                !objNetwork.getClientConnectionStatus().equals("disconnected"))
         {
-            Thread.yield();
+            spin();
         }
 
         //if client disconnected AND nothing left to process, we break
@@ -241,7 +250,7 @@ public class Server implements Runnable {
             // Wait if output buffer is full
             while (objNetwork.getOutBufferStatus().equals("full"))
             {
-                Thread.yield();
+                spin();
             }
 
             objNetwork.transferOut(trans);
@@ -313,14 +322,12 @@ public class Server implements Runnable {
     public void run()
     {   Transactions trans = new Transactions();
     	long serverStartTime, serverEndTime;
-
-    	if (DEBUG) System.out.println("\n DEBUG : Server.run() - starting server thread " + objNetwork.getServerConnectionStatus());
     	
     	serverStartTime = System.currentTimeMillis();
         processTransactions(trans);
         serverEndTime = System.currentTimeMillis();
         
-        System.out.println("\n Terminating server thread - " + " Running time " + (serverEndTime - serverStartTime) + " milliseconds");
+        serverTime = serverEndTime - serverStartTime;
          // Disconnect server after it finishes processing
         objNetwork.disconnect(objNetwork.getServerIP());
     }
