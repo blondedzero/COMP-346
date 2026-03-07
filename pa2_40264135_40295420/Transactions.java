@@ -170,6 +170,7 @@ public class Transactions {
      * 
      * @return String representation
      */
+    @Override
     public String toString() 
     {
     	return ("\n Account number " + getAccountNumber() + " Account Balance " + getTransactionBalance() + " Message " + getTransactionError());

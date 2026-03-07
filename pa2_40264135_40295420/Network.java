@@ -494,16 +494,12 @@ public class Network extends Thread {
       */
      public static boolean connect(String IP)
      {
-         if (getNetworkStatus().equals("active"))
-         {
-             if (getClientIP().equals(IP))
-             {
+         if (getNetworkStatus().equals("active")) {
+             if (getClientIP().equals(IP)) {
                 setClientConnectionStatus("connected");
                 setPortID(0);
              }
-             else
-             if (getServerIP().equals(IP))
-             {
+             else if (getServerIP().equals(IP)) {
                 setServerConnectionStatus("connected");
              }
              return true;
@@ -540,6 +536,7 @@ public class Network extends Thread {
       * 
       * @return String representation
       */
+        @Override
 	    public String toString() 
 	    {
 	        return ("\n Network status " + getNetworkStatus() + "Input buffer " + getInBufferStatus() + "Output buffer " + getOutBufferStatus());
@@ -554,10 +551,20 @@ public class Network extends Thread {
     public void run()
     {	
     	/* System.out.println("\n DEBUG : Network.run() - starting network thread"); */
+
+        // Creating temporary transaction object
+        Transactions tempTrans = new Transactions();
     	
-    	while (true)
-    	{
-    		/*................................................................................................................................................................*/
+    	while (getNetworkStatus().equals("active")) {
+            // Check incoming buffer status
+            if (getInBufferStatus().equals("full")) { 
+                // If full, transfer transaction from incoming buffer to tempTrans to outcoming buffer
+                transferIn(tempTrans);
+                transferOut(tempTrans);
+
+            }
+            // Yield CPU to let other threads process
+            Thread.yield();
     	}    
     }
 }

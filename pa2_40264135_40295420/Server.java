@@ -402,6 +402,7 @@ public class Server extends Thread {
      * 
      * @return String representation
      */
+    @Override
      public String toString() 
      {	
     	 return ("\n server IP " + Network.getServerIP() + "connection status " + Network.getServerConnectionStatus() + "Number of accounts " + getNumberOfAccounts());
@@ -448,7 +449,7 @@ public class Server extends Thread {
         serverEndTime = System.currentTimeMillis();
 
         // Display thread net runtime
-        System.out.println("\n Terminating server thread - " + getServerThreadId() + " Running time: " + (serverEndTime - serverStartTime) + " milliseconds");
+        System.out.println("\n Terminating server thread " + getServerThreadId() + " - Running time: " + (serverEndTime - serverStartTime) + " milliseconds");
 	
     }
 }

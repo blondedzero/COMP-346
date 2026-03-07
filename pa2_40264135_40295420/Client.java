@@ -1,8 +1,8 @@
 
-import java.util.Scanner;
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.util.InputMismatchException;
+import java.util.Scanner;
 
 /*
  * To change this license header, choose License Headers in Project Properties.
@@ -204,9 +204,9 @@ public class Client extends Thread {
      * @return String representation
      * @param 
      */
-     public String toString() 
-     {
-    	 return ("\n client IP " + Network.getClientIP() + " Connection status" + Network.getClientConnectionStatus() + "Number of transactions " + getNumberOfTransactions());
+    @Override
+    public String toString() {
+        return ("\n client IP " + Network.getClientIP() + " Connection status" + Network.getClientConnectionStatus() + "Number of transactions " + getNumberOfTransactions());
      }
     
        
@@ -215,15 +215,37 @@ public class Client extends Thread {
      * @return 
      * @param
      */
-    public void run()
-    {   
+    public void run() {   
     	Transactions transact = new Transactions();
     	long sendClientStartTime, sendClientEndTime, receiveClientStartTime, receiveClientEndTime;
-     
-         /*................................................................................................................................................................................................................*/
-              
-                System.out.println("\n Terminating client receiving thread - " + " Running time " +  (receiveClientEndTime - receiveClientStartTime));
+
+        if (clientOperation.equals("sending")) {
+            sendClientStartTime = System.currentTimeMillis();
+            
+            // Loop until all transactions are sent
+            while (numberOfTransactions < maxNbTransactions) {
+                sendTransactions();
+                Thread.yield();
             }
-                
+
+            Network.disconnect(Network.getClientIP());
+            sendClientEndTime = System.currentTimeMillis();
+            System.out.println("\n Terminating client sending thread - Running time: " + (sendClientEndTime - sendClientStartTime));
+        }
+     
+        else if (clientOperation.equals("receiving")) {
+            receiveClientStartTime = System.currentTimeMillis();
+            
+            // Loop until all transactions are received
+            while (numberOfTransactions < maxNbTransactions) {
+                receiveTransactions(transact);
+                Thread.yield();
+            }
+
+            Network.disconnect(Network.getClientIP());
+            receiveClientEndTime = System.currentTimeMillis();
+            System.out.println("\n Terminating client receiving thread - Running time: " +  (receiveClientEndTime - receiveClientStartTime));
+        }   
     }
+                
 }
