@@ -566,6 +566,7 @@ public class Network extends Thread {
             }
             // Yield CPU to let other threads process
             Thread.yield();
-    	}    
+    	}
+        System.out.println("Terminating network thread -  Client " + getClientConnectionStatus() + " Server " + getServerConnectionStatus());    
     }
 }
