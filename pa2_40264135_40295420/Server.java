@@ -425,7 +425,7 @@ public class Server extends Thread {
 	    /* System.out.println("\n DEBUG : Server.run() - starting server thread " + getServerThreadId() + " " + Network.getServerConnectionStatus()); */
     	
         // Execution loop
-        while (!(Network.getServerConnectionStatus().equals("diconnected"))) {
+        while (!(Network.getServerConnectionStatus().equals("disconnected"))) {
             // Yield CPU to alow other threads to run
             Thread.yield();
 
