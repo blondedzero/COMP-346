@@ -1,5 +1,4 @@
 
-import java.util.concurrent.*;
 
 /*
  * To change this license header, choose License Headers in Project Properties.
@@ -527,9 +526,7 @@ public class Network extends Thread {
              {
                 setClientConnectionStatus("disconnected");
              }
-             else
-             if (getServerIP().equals(IP))
-             {
+             else if (getServerIP().equals(IP)) {
                 setServerConnectionStatus("disconnected");
              }
              return true;

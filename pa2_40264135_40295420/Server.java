@@ -1,8 +1,8 @@
 
-import java.util.Scanner;
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.util.InputMismatchException;
+import java.util.Scanner;
 
 /*
  * To change this license header, choose License Headers in Project Properties.
@@ -43,7 +43,7 @@ public class Server extends Thread {
     		numberOfAccounts = 0;
     		maxNbAccounts = 100;
     		serverThreadId = stid;							/* unshared variable so each thread has its own copy */
-    		serverThreadRunningStatus1 = "idle";				
+    		serverThreadRunningStatus1 = "running";		    // changed from "idle" to "running to allow the server threads to pass the status checks in the run() method"		
     		account = new Accounts[maxNbAccounts];
     		System.out.println("\n Inializing the Accounts database ...");
     		initializeAccounts( );
@@ -57,7 +57,7 @@ public class Server extends Thread {
     	else
     	{
     		serverThreadId = stid;							/* unshared variable so each thread has its own copy */
-    		serverThreadRunningStatus2 = "idle";				
+    		serverThreadRunningStatus2 = "running";         // changed from "idle" to "running to allow the server threads to pass the status checks in the run() method"				
     	}
     }
   
@@ -414,20 +414,41 @@ public class Server extends Thread {
      * @param
      */
       
-    public void run()
-    {   Transactions trans = new Transactions();
-    	 long serverStartTime, serverEndTime;
-    
-	/* System.out.println("\n DEBUG : Server.run() - starting server thread " + getServerThreadId() + " " + Network.getServerConnectionStatus()); */
-    	
-	Transactions trans = new Transactions();
+    public void run() {  
+        Transactions trans = new Transactions();
     	long serverStartTime, serverEndTime;
-    
-	/* System.out.println("\n DEBUG : Server.run() - starting server thread " + objNetwork.getServerConnectionStatus()); */
-    	
-    	/* .....................................................................................................................................................................................................*/
         
-        System.out.println("\n Terminating server thread - " + " Running time " + (serverEndTime - serverStartTime) + " milliseconds");
+        // Record thread start time
+        serverStartTime = System.currentTimeMillis();
+
+	    /* System.out.println("\n DEBUG : Server.run() - starting server thread " + getServerThreadId() + " " + Network.getServerConnectionStatus()); */
+    	
+        // Execution loop
+        while (!(Network.getServerConnectionStatus().equals("diconnected"))) {
+            // Yield CPU to alow other threads to run
+            Thread.yield();
+
+            // Transaction retrieval/processing attemot
+            if (Network.transferIn(trans)) {
+                // Yield if successful 
+                Thread.yield();
+                processTransactions(trans);
+            }
+        }
+
+        // Update thread status
+        if (getServerThreadId().equals("Thread1")) {
+            setServerThreadRunningStatus1("terminated");
+        }
+        else {
+            setServerThreadRunningStatus2("terminated");
+        }
+
+        // Record thread end time
+        serverEndTime = System.currentTimeMillis();
+
+        // Display thread net runtime
+        System.out.println("\n Terminating server thread - " + getServerThreadId() + " Running time: " + (serverEndTime - serverStartTime) + " milliseconds");
 	
     }
 }
