@@ -247,6 +247,7 @@ public class Client extends Thread {
             }
 
             Network.disconnect(Network.getClientIP());
+            Network.disconnect(Network.getServerIP());
             receiveClientEndTime = System.currentTimeMillis();
             System.out.println("\n Terminating client receiving thread - Running time: " +  (receiveClientEndTime - receiveClientStartTime));
         }   

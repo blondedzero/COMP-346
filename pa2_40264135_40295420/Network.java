@@ -555,7 +555,8 @@ public class Network extends Thread {
         // Creating temporary transaction object
         Transactions tempTrans = new Transactions();
     	
-    	while (getNetworkStatus().equals("active")) {
+    	while (!(Network.getClientConnectionStatus().equals("disconnected")
+                && Network.getServerConnectionStatus().equals("disconnected"))) {
             // Check incoming buffer status
             if (getInBufferStatus().equals("full")) { 
                 // If full, transfer transaction from incoming buffer to tempTrans to outcoming buffer
