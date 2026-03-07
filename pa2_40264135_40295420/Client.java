@@ -110,7 +110,7 @@ public class Client extends Thread {
         
         try
         {
-        	inputStream = new Scanner(new FileInputStream("transaction2.txt"));
+        	inputStream = new Scanner(new FileInputStream("transaction.txt"));  // changed from transactions2.txt
         }
         catch(FileNotFoundException e)
         {
