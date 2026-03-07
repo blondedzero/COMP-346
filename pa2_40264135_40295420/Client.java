@@ -1,3 +1,4 @@
+
 import java.util.Scanner;
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
@@ -14,18 +15,13 @@ import java.util.InputMismatchException;
  * @author Kerly Titus
  */
 
-public class Client implements Runnable { 
-    public static boolean USE_YIELD = false;
-    private static final boolean DEBUG = false;
-    public static long sendTime = 0;
-    public static long receiveTime = 0;
-
+public class Client extends Thread { 
+    
     private static int numberOfTransactions;   		/* Number of transactions to process */
     private static int maxNbTransactions;      		/* Maximum number of transactions */
-    private static Transactions [] transaction; 	/* Transactions to be processed */
-    private static Network objNetwork;          	/* Client object to handle network operations */
-    private String clientOperation;    				/* sending or receiving */
-    
+    private static Transactions [] transaction; 	        /* Transactions to be processed */
+    private String clientOperation;    			/* sending or receiving */
+       
 	/** Constructor method of Client class
  	 * 
      * @return 
@@ -39,13 +35,12 @@ public class Client implements Runnable {
            numberOfTransactions = 0;
            maxNbTransactions = 100;
            transaction = new Transactions[maxNbTransactions];  
-           objNetwork = new Network("client");
            clientOperation = operation; 
            System.out.println("\n Initializing the transactions ... ");
            readTransactions();
            System.out.println("\n Connecting client to network ...");
-           String cip = objNetwork.getClientIP();
-           if (!(objNetwork.connect(cip)))
+           String cip = Network.getClientIP();
+           if (!(Network.connect(cip)))
            {   System.out.println("\n Terminating client application, network unavailable");
                System.exit(0);
            }
@@ -68,7 +63,7 @@ public class Client implements Runnable {
      {
          return numberOfTransactions;
      }
-         
+            
     /** 
      * Mutator method of Client class
      * 
@@ -101,13 +96,7 @@ public class Client implements Runnable {
 	 { 
 	     clientOperation = operation;
 	 }
-     private void spin() {
-    if (USE_YIELD) {
-        Thread.yield();
-    } else {
-        try { Thread.sleep(0); } catch (InterruptedException e) {}
-        }
-    }
+         
     /** 
      * Reading of the transactions from an input file
      * 
@@ -116,12 +105,12 @@ public class Client implements Runnable {
      */
      public void readTransactions()
      {
-        Scanner inputStream = null;     /* Transactions input file stream */
-        int i = 0;                      /* Index of transactions array */
+        Scanner inputStream = null;     	/* Transactions input file stream */
+        int i = 0;                      		/* Index of transactions array */
         
         try
         {
-        	inputStream = new Scanner(new FileInputStream("transaction.txt"));
+        	inputStream = new Scanner(new FileInputStream("transaction2.txt"));
         }
         catch(FileNotFoundException e)
         {
@@ -148,16 +137,12 @@ public class Client implements Runnable {
         }
         setNumberOfTransactions(i);		/* Record the number of transactions processed */
         
-        if (DEBUG)System.out.println("\n DEBUG : Client.readTransactions() - " + getNumberOfTransactions() + " transactions processed");
+        /* System.out.println("\n DEBUG : Client.readTransactions() - " + getNumberOfTransactions() + " transactions processed"); */
         
         inputStream.close( );
 
      }
-    
- 	/************************************************************************************************************************************************
- 	 * TO DO : if the network input buffer is full then yield the cpu using the Java method Thread.yield(); first try with busy-waiting				*
- 	 ************************************************************************************************************************************************/
- 	
+     
     /** 
      * Sending the transactions to the server 
      * 
@@ -170,24 +155,22 @@ public class Client implements Runnable {
          
          while (i < getNumberOfTransactions())
          {  
-           while( objNetwork.getInBufferStatus().equals("full")) {
-                spin();
-           } 
-                                             	
+	
+        //	 while (Network.getInBufferStatus().equals("full"))
+        //	{ 
+        // 	  Thread.yield(); 	/* Yield the cpu if the network input buffer is full */
+        //  }
+                                              	
             transaction[i].setTransactionStatus("sent");   /* Set current transaction status */
            
-            if (DEBUG)System.out.println("\n DEBUG : Client.sendTransactions() - sending transaction on account " + transaction[i].getAccountNumber());
+            /* System.out.println("\n DEBUG : Client.sendTransactions() - sending transaction on account " + transaction[i].getAccountNumber()); */ 
             
-            objNetwork.send(transaction[i]);                            /* Transmit current transaction */
-            i++;
+            Network.send(transaction[i]);                            /* Transmit current transaction */
+            i++;          
          }
          
     }
-   
-     /************************************************************************************************************************************************
-  	 * TO DO : if the network output buffer is full then yield the cpu using the Java method Thread.yield(); first try with busy-waiting			 *
-  	 *************************************************************************************************************************************************/
- 	 
+         
  	/** 
   	 * Receiving the completed transactions from the server
      * 
@@ -199,16 +182,18 @@ public class Client implements Runnable {
          int i = 0;     /* Index of transaction array */
          
          while (i < getNumberOfTransactions())
-         {     
-        	 while (objNetwork.getOutBufferStatus().equals("empty")) {
-                spin();
-            }
-                                                                        	
-            objNetwork.receive(transact);                               	/* Receive updated transaction from the network buffer */
+         {   
+        	// while (Network.getOutBufferStatus().equals("empty")) 
+        	// { 
+        	//	 Thread.yield(); 	/* Yield the cpu if the network output buffer is full */
+        		 
+        	// }
+                                                                            	
+            Network.receive(transact);                               	/* Receive updated transaction from the network buffer */
             
-            if (DEBUG)System.out.println("\n DEBUG : Client.receiveTransactions() - receiving updated transaction on account " + transact.getAccountNumber());
+            /* System.out.println("\n DEBUG : Client.receiveTransactions() - receiving updated transaction on account " + transact.getAccountNumber()); */
             
-            System.out.println(transact);                               	/* Display updated transaction */    
+            System.out.println(transact);                               /* Display updated transaction */    
             i++;
          } 
     }
@@ -221,13 +206,10 @@ public class Client implements Runnable {
      */
      public String toString() 
      {
-    	 return ("\n client IP " + objNetwork.getClientIP() + " Connection status" + objNetwork.getClientConnectionStatus() + "Number of transactions " + getNumberOfTransactions());
+    	 return ("\n client IP " + Network.getClientIP() + " Connection status" + Network.getClientConnectionStatus() + "Number of transactions " + getNumberOfTransactions());
      }
-         
-     /* *********************************************************************************************************************************************
-      * TODO : implement the method Run() to execute the sending and receiving threads and also record the running times 							*
-      * *********************************************************************************************************************************************/
-     
+    
+       
     /** Code for the run method
      * 
      * @return 
@@ -236,21 +218,12 @@ public class Client implements Runnable {
     public void run()
     {   
     	Transactions transact = new Transactions();
-    
-        if(getClientOperation().equals("sending"))
-        {
-        	long start = System.currentTimeMillis();
-        	sendTransactions();
-        	long end = System.currentTimeMillis();
-            sendTime = end - start;
-            objNetwork.disconnect(objNetwork.getClientIP());
-        }
-        else
-        {
-        	long start = System.currentTimeMillis();
-        	receiveTransactions(transact);
-        	long end = System.currentTimeMillis();
-        	receiveTime = end - start;
-        }
+    	long sendClientStartTime, sendClientEndTime, receiveClientStartTime, receiveClientEndTime;
+     
+         /*................................................................................................................................................................................................................*/
+              
+                System.out.println("\n Terminating client receiving thread - " + " Running time " +  (receiveClientEndTime - receiveClientStartTime));
+            }
+                
     }
 }
