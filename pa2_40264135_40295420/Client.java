@@ -223,8 +223,10 @@ public class Client extends Thread {
             sendClientStartTime = System.currentTimeMillis();
             
             // Loop until all transactions are sent
-            while (numberOfTransactions < maxNbTransactions) {
+            int transactionsSent = 0;
+            while (transactionsSent < maxNbTransactions) {
                 sendTransactions();
+                transactionsSent++;
                 Thread.yield();
             }
 
@@ -237,8 +239,10 @@ public class Client extends Thread {
             receiveClientStartTime = System.currentTimeMillis();
             
             // Loop until all transactions are received
-            while (numberOfTransactions < maxNbTransactions) {
+            int transactionsReceived = 0;
+            while (transactionsReceived < maxNbTransactions) {
                 receiveTransactions(transact);
+                transactionsReceived++;
                 Thread.yield();
             }
 
