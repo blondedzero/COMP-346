@@ -339,27 +339,31 @@ public class Server extends Thread {
      * @param i, amount
      */
    
-     public double deposit(int i, double amount)
-     {  double curBalance;      /* Current account balance */
+     public double deposit(int i, double amount) {
+        
+        double curBalance;      /* Current account balance */
        
+        // Synchronized to protect this critical part of the code: the account array, which is being accessed by the deposit(), withdraw() and query() methods
+        synchronized (account) {  
      		curBalance = account[i].getBalance( );          /* Get current account balance */
         
      		/* NEW : A server thread is blocked before updating the 10th , 20th, ... 70th account balance in order to simulate an inconsistency situation */
-     		if (((i + 1) % 10 ) == 0)
-     		{
+     		// if (((i + 1) % 10 ) == 0)
+     		//{
      			try {
      					Thread.sleep(100);
      				}
      				catch (InterruptedException e) {
         	
      				} 
-     		} 
+     		//} 
         
-     		System.out.println("\n DEBUG : Server.deposit - " + "i " + i + " Current balance " + curBalance + " Amount " + amount + " " + getServerThreadId());
+     		System.out.println("\n DEBUG : Server.deposit - " + i + " Current balance " + curBalance + " Amount " + amount + " " + getServerThreadId());
         
      		account[i].setBalance(curBalance + amount);     /* Deposit amount in the account */
      		return account[i].getBalance ();                /* Return updated account balance */
-     }
+        }
+    }
          
     /**
      *  Processing of a withdrawal operation in an account
@@ -368,16 +372,19 @@ public class Server extends Thread {
      * @param i, amount
      */
  
-     public double withdraw(int i, double amount)
-     {  double curBalance;      /* Current account balance */
+
+     public double withdraw(int i, double amount) {
+        double curBalance;      /* Current account balance */
         
-     	curBalance = account[i].getBalance( );          /* Get current account balance */
-          
-        System.out.println("\n DEBUG : Server.withdraw - " + "i " + i + " Current balance " + curBalance + " Amount " + amount + " " + getServerThreadId());
-        
-        account[i].setBalance(curBalance - amount);     /* Withdraw amount in the account */
-        return account[i].getBalance ();                /* Return updated account balance */
-     	
+        // Synchronized to protect this critical part of the code: the account array, which is being accessed by the deposit(), withdraw() and query() methods
+        synchronized (account) {
+            curBalance = account[i].getBalance( );          /* Get current account balance */
+            
+            System.out.println("\n DEBUG : Server.withdraw - " + i + " Current balance " + curBalance + " Amount " + amount + " " + getServerThreadId());
+            
+            account[i].setBalance(curBalance - amount);     /* Withdraw amount in the account */
+            return account[i].getBalance ();                /* Return updated account balance */
+        }
      }
 
     /**
@@ -387,15 +394,18 @@ public class Server extends Thread {
      * @param i
      */
  
-     public double query(int i)
-     {  double curBalance;      /* Current account balance */
+     public double query(int i) {
+        double curBalance;      /* Current account balance */
         
-     	curBalance = account[i].getBalance( );          /* Get current account balance */
-        
-        System.out.println("\n DEBUG : Server.query - " + "i " + i + " Current balance " + curBalance + " " + getServerThreadId()); 
-        
-        return curBalance;                              /* Return current account balance */
-     }
+        // Synchronized to protect this critical part of the code: the account array, which is being accessed by the deposit(), withdraw() and query() methods
+        synchronized (account) {
+            curBalance = account[i].getBalance( );          /* Get current account balance */
+            
+            System.out.println("\n DEBUG : Server.query - " + i + " Current balance " + curBalance + " " + getServerThreadId()); 
+            
+            return curBalance;                              /* Return current account balance */
+        }
+    }
          
      /**
       *  Create a String representation based on the Server Object
