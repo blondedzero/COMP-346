@@ -6,12 +6,19 @@
  * and open the template in the editor.
  */
 
+import java.util.concurrent.Semaphore;
+
 /** Network class
  *
  * @author Kerly Titus
  */
 public class Network extends Thread {
     
+    private static Semaphore inEmpty;
+    private static Semaphore inFull;
+    private static Semaphore outEmpty;
+    private static Semaphore outFull;
+
     private static int maxNbPackets;                           /* Maximum number of simultaneous transactions handled by the network buffer */
     private static int inputIndexClient, inputIndexServer, outputIndexServer, outputIndexClient; /* Network buffer indices for accessing the input buffer (inputIndexClient, outputIndexServer) and output buffer (inputIndexServer, outputIndexClient) */
     private static String clientIP;                            /* IP number of the client application*/
@@ -41,6 +48,10 @@ public class Network extends Thread {
          serverConnectionStatus = "idle";
          portID = 0;
          maxNbPackets = 10;
+         inEmpty = new Semaphore(maxNbPackets);   // incoming buffer starts empty => 10 empty slots
+         inFull = new Semaphore(0);               // no full incoming slots yet
+         outEmpty = new Semaphore(maxNbPackets);  // outgoing buffer starts empty
+         outFull = new Semaphore(0);              // no full outgoing slots yet
          inComingPacket = new Transactions[maxNbPackets];
          outGoingPacket = new Transactions[maxNbPackets];
          for (i=0; i < maxNbPackets; i++)
@@ -350,70 +361,61 @@ public class Network extends Thread {
      * @param inPacket transaction transferred from the client
      * 
      */
-        public static boolean send(Transactions inPacket)
-        {
-        	
-        		  inComingPacket[inputIndexClient].setAccountNumber(inPacket.getAccountNumber());
-        		  inComingPacket[inputIndexClient].setOperationType(inPacket.getOperationType());
-        		  inComingPacket[inputIndexClient].setTransactionAmount(inPacket.getTransactionAmount());
-        		  inComingPacket[inputIndexClient].setTransactionBalance(inPacket.getTransactionBalance());
-        		  inComingPacket[inputIndexClient].setTransactionError(inPacket.getTransactionError());
-        		  inComingPacket[inputIndexClient].setTransactionStatus("transferred");
-            
-        		 /* System.out.println("\n DEBUG : Network.send() - index inputIndexClient " + inputIndexClient); */
-        		  /* System.out.println("\n DEBUG : Network.send() - account number " + inComingPacket[inputIndexClient].getAccountNumber()); */
-            
-        		  setinputIndexClient(((getinputIndexClient( ) + 1) % getMaxNbPackets ()));	/* Increment the input buffer index  for the client */
-        		  /* Check if input buffer is full */
-        		  if (getinputIndexClient() == getoutputIndexServer())
-        		  {	
-        			  setInBufferStatus("full");
-            	
-        			/* System.out.println("\n DEBUG : Network.send() - inComingBuffer status " + getInBufferStatus()); */
-        		  }
-        		  else 
-        		  {
-        			  setInBufferStatus("normal");
-        		  }
-            
-            return true;
-        }   
+    public static boolean send(Transactions inPacket) {
+        try {
+            inEmpty.acquire();   // wait until incoming buffer has an empty slot
+        } catch (InterruptedException e) {
+            e.printStackTrace();
+        }
+
+        inComingPacket[inputIndexClient].setAccountNumber(inPacket.getAccountNumber());
+        inComingPacket[inputIndexClient].setOperationType(inPacket.getOperationType());
+        inComingPacket[inputIndexClient].setTransactionAmount(inPacket.getTransactionAmount());
+        inComingPacket[inputIndexClient].setTransactionBalance(inPacket.getTransactionBalance());
+        inComingPacket[inputIndexClient].setTransactionError(inPacket.getTransactionError());
+        inComingPacket[inputIndexClient].setTransactionStatus("transferred");
+
+        setinputIndexClient((getinputIndexClient() + 1) % getMaxNbPackets());
+
+        if (getinputIndexClient() == getoutputIndexServer())
+            setInBufferStatus("full");
+        else
+            setInBufferStatus("normal");
+
+        inFull.release();   // signal that one more incoming slot is now full
+        return true;
+    }   
          
       /** Transmitting the transactions from the server to the client through the network 
      * @return
      * @param outPacket updated transaction received by the client
      * 
      */
-         public static boolean receive(Transactions outPacket)
-        {
+    public static boolean receive(Transactions outPacket){
+        try {
+            outFull.acquire();   // wait until outgoing buffer has data
+        } catch (InterruptedException e) {
+            e.printStackTrace();
+        }
 
-        		 outPacket.setAccountNumber(outGoingPacket[outputIndexClient].getAccountNumber());
-        		 outPacket.setOperationType(outGoingPacket[outputIndexClient].getOperationType());
-        		 outPacket.setTransactionAmount(outGoingPacket[outputIndexClient].getTransactionAmount());
-        		 outPacket.setTransactionBalance(outGoingPacket[outputIndexClient].getTransactionBalance());
-        		 outPacket.setTransactionError(outGoingPacket[outputIndexClient].getTransactionError());
-        		 outPacket.setTransactionStatus("done");
-            
-        		 /* System.out.println("\n DEBUG : Network.receive() - index outputIndexClient " + outputIndexClient); */
-        		 /* System.out.println("\n DEBUG : Network.receive() - account number " + outPacket.getAccountNumber()); */
-            
-        		 setoutputIndexClient(((getoutputIndexClient( ) + 1) % getMaxNbPackets( ))); /* Increment the output buffer index for the client */
-        		 /* Check if output buffer is empty */
-        		 if ( getoutputIndexClient( ) == getinputIndexServer( ))
-        		 {	
-        			 setOutBufferStatus("empty");
-            
-        			/* System.out.println("\n DEBUG : Network.receive() - outGoingBuffer status " + getOutBufferStatus()); */
-        		 }
-        		 else 
-        		 {
-        			 setOutBufferStatus("normal"); 
-        		 }
-        	            
-             return true;
-        }   
+        outPacket.setAccountNumber(outGoingPacket[outputIndexClient].getAccountNumber());
+        outPacket.setOperationType(outGoingPacket[outputIndexClient].getOperationType());
+        outPacket.setTransactionAmount(outGoingPacket[outputIndexClient].getTransactionAmount());
+        outPacket.setTransactionBalance(outGoingPacket[outputIndexClient].getTransactionBalance());
+        outPacket.setTransactionError(outGoingPacket[outputIndexClient].getTransactionError());
+        outPacket.setTransactionStatus("done");
+
+        setoutputIndexClient((getoutputIndexClient() + 1) % getMaxNbPackets());
+
+        if (getoutputIndexClient() == getinputIndexServer())
+            setOutBufferStatus("empty");
+        else
+            setOutBufferStatus("normal");
+
+        outEmpty.release();   // signal that one outgoing slot became empty
+        return true;
+    }   
          
-    
     /**
      *  Transferring the completed transactions from the server to the network buffer
      *  
@@ -421,34 +423,30 @@ public class Network extends Thread {
      * @param outPacket updated transaction transferred by the server to the network output buffer
      * 
      */
-         public static boolean transferOut(Transactions outPacket)
-        {
-	   	
-        		outGoingPacket[inputIndexServer].setAccountNumber(outPacket.getAccountNumber());
-        		outGoingPacket[inputIndexServer].setOperationType(outPacket.getOperationType());
-        		outGoingPacket[inputIndexServer].setTransactionAmount(outPacket.getTransactionAmount());
-        		outGoingPacket[inputIndexServer].setTransactionBalance(outPacket.getTransactionBalance());
-        		outGoingPacket[inputIndexServer].setTransactionError(outPacket.getTransactionError());
-        		outGoingPacket[inputIndexServer].setTransactionStatus("transferred");
-            
-        		/* System.out.println("\n DEBUG : Network.transferOut() - index inputIndexServer " + inputIndexServer); */ 
-        		/* System.out.println("\n DEBUG : Network.transferOut() - account number " + outGoingPacket[inputIndexServer].getAccountNumber()); */
-            
-        		setinputIndexServer(((getinputIndexServer() + 1) % getMaxNbPackets())); /* Increment the output buffer index for the server */
-        		/* Check if output buffer is full */
-        		if ( getinputIndexServer( ) == getoutputIndexClient( ))
-        		{
-        			setOutBufferStatus("full");
-                
-        			/* System.out.println("\n DEBUG : Network.transferOut() - outGoingBuffer status " + getOutBufferStatus()); */
-        		}
-        		else
-        		{
-        			setOutBufferStatus("normal");
-        		}
-        	            
-             return true;
-        }   
+    public static boolean transferOut(Transactions outPacket) {
+        try {
+            outEmpty.acquire();   // wait until outgoing buffer has an empty slot
+        } catch (InterruptedException e) {
+            e.printStackTrace();
+        }
+
+        outGoingPacket[inputIndexServer].setAccountNumber(outPacket.getAccountNumber());
+        outGoingPacket[inputIndexServer].setOperationType(outPacket.getOperationType());
+        outGoingPacket[inputIndexServer].setTransactionAmount(outPacket.getTransactionAmount());
+        outGoingPacket[inputIndexServer].setTransactionBalance(outPacket.getTransactionBalance());
+        outGoingPacket[inputIndexServer].setTransactionError(outPacket.getTransactionError());
+        outGoingPacket[inputIndexServer].setTransactionStatus("transferred");
+
+        setinputIndexServer((getinputIndexServer() + 1) % getMaxNbPackets());
+
+        if (getinputIndexServer() == getoutputIndexClient())
+            setOutBufferStatus("full");
+        else
+            setOutBufferStatus("normal");
+
+        outFull.release();   // signal that one outgoing slot is now full
+        return true;
+    }   
          
     /**
      *  Transferring the transactions from the network buffer to the server
@@ -456,34 +454,30 @@ public class Network extends Thread {
      * @param inPacket transaction transferred from the input buffer to the server 
      * 
      */
-       public static boolean transferIn(Transactions inPacket)
-        {
-	
-    		     inPacket.setAccountNumber(inComingPacket[outputIndexServer].getAccountNumber());
-    		     inPacket.setOperationType(inComingPacket[outputIndexServer].getOperationType());
-    		     inPacket.setTransactionAmount(inComingPacket[outputIndexServer].getTransactionAmount());
-    		     inPacket.setTransactionBalance(inComingPacket[outputIndexServer].getTransactionBalance());
-    		     inPacket.setTransactionError(inComingPacket[outputIndexServer].getTransactionError());
-    		     inPacket.setTransactionStatus("received");
-           
-    		     /* System.out.println("\n DEBUG : Network.transferIn() - index outputIndexServer " + outputIndexServer); */
-    		     /* System.out.println("\n DEBUG : Network.transferIn() - account number " + inPacket.getAccountNumber()); */
-            
-    		     setoutputIndexServer(((getoutputIndexServer() + 1) % getMaxNbPackets()));	/* Increment the input buffer index for the server */
-    		     /* Check if input buffer is empty */
-    		     if ( getoutputIndexServer( ) == getinputIndexClient( ))
-    		     {
-    		    	 setInBufferStatus("empty");
-                
-    		    	/* System.out.println("\n DEBUG : Network.transferIn() - inComingBuffer status " + getInBufferStatus()); */
-    		     }
-    		     else 
-    		     {
-    		    	 setInBufferStatus("normal");
-    		     }
-            
-             return true;
-        }   
+    public static boolean transferIn(Transactions inPacket){
+        try {
+            inFull.acquire();   // wait until incoming buffer has data
+        } catch (InterruptedException e) {
+            e.printStackTrace();
+        }
+
+        inPacket.setAccountNumber(inComingPacket[outputIndexServer].getAccountNumber());
+        inPacket.setOperationType(inComingPacket[outputIndexServer].getOperationType());
+        inPacket.setTransactionAmount(inComingPacket[outputIndexServer].getTransactionAmount());
+        inPacket.setTransactionBalance(inComingPacket[outputIndexServer].getTransactionBalance());
+        inPacket.setTransactionError(inComingPacket[outputIndexServer].getTransactionError());
+        inPacket.setTransactionStatus("received");
+
+        setoutputIndexServer((getoutputIndexServer() + 1) % getMaxNbPackets());
+
+        if (getoutputIndexServer() == getinputIndexClient())
+            setInBufferStatus("empty");
+        else
+            setInBufferStatus("normal");
+
+        inEmpty.release();   // signal that one incoming slot became empty
+        return true;
+    }   
          
      /**
       *  Handling of connection requests through the network 
@@ -553,9 +547,9 @@ public class Network extends Thread {
     	/* System.out.println("\n DEBUG : Network.run() - starting network thread"); */
 
         // Creating temporary transaction object
-        Transactions tempTrans = new Transactions();
-    	
-    	while (!(Network.getClientConnectionStatus().equals("disconnected")
+        //Transactions tempTrans = new Transactions();
+    	/*
+        while (!(Network.getClientConnectionStatus().equals("disconnected")
                 && Network.getServerConnectionStatus().equals("disconnected"))) {
             // Check incoming buffer status
             if (getInBufferStatus().equals("full")) { 
@@ -563,10 +557,14 @@ public class Network extends Thread {
                 transferIn(tempTrans);
                 transferOut(tempTrans);
 
-            }
+            } 
             // Yield CPU to let other threads process
             Thread.yield();
-    	}
+    	} */
+    	while (!(Network.getClientConnectionStatus().equals("disconnected")
+            && Network.getServerConnectionStatus().equals("disconnected"))) {
+        Thread.yield();
+        }
         System.out.println("\n Terminating network thread -  Client " + getClientConnectionStatus() + " Server " + getServerConnectionStatus());    
     }
 }

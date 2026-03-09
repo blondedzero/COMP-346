@@ -263,75 +263,36 @@ public class Server extends Thread {
      * @return 
      * @param trans
      */
-     public boolean processTransactions(Transactions trans)
-     {   int accIndex;             	/* Index position of account to update */
-         double newBalance; 		/* Updated account balance */
-         
-         /* System.out.println("\n DEBUG : Server.processTransactions() " + getServerThreadId() ); */
-         
-         /* Process the accounts until the client disconnects */
-         while ((!Network.getClientConnectionStatus().equals("disconnected")))
-         {
-        	// while ( (Network.getInBufferStatus().equals("empty") && !Network.getClientConnectionStatus().equals("disconnected")) ) 
-        	// { 
-        	//	 Thread.yield(); 	/* Yield the cpu if the network input buffer is empty */
-        	// }
-        	 
-        	 if (!Network.getInBufferStatus().equals("empty"))
-        	 { 
-        		 /* System.out.println("\n DEBUG : Server.processTransactions() - transferring in account " + trans.getAccountNumber()); */
-        		 
-        		 Network.transferIn(trans);                              /* Transfer a transaction from the network input buffer */
-             
-        		 accIndex = findAccount(trans.getAccountNumber());
-        		 /* Process deposit operation */
-        		 if (trans.getOperationType().equals("DEPOSIT"))
-        		 {
-        			 newBalance = deposit(accIndex, trans.getTransactionAmount()); 
-        			 trans.setTransactionBalance(newBalance);
-        			 trans.setTransactionStatus("done");
-        			 
-        			 /* System.out.println("\n DEBUG : Server.processTransactions() - Deposit of " + trans.getTransactionAmount() + " in account " + trans.getAccountNumber()); */
-        		 }
-        		 else
-        			 /* Process withdraw operation */
-        			 if (trans.getOperationType().equals("WITHDRAW"))
-        			 {
-        				 newBalance = withdraw(accIndex, trans.getTransactionAmount());
-        				 trans.setTransactionBalance(newBalance);
-        				 trans.setTransactionStatus("done");
-        				 
-        				 /* System.out.println("\n DEBUG : Server.processTransactions() - Withdrawal of " + trans.getTransactionAmount() + " from account " + trans.getAccountNumber()); */
-        			 }
-        			 else
-        				 /* Process query operation */
-        				 if (trans.getOperationType().equals("QUERY"))
-        				 {
-                            newBalance = query(accIndex);
-                            trans.setTransactionBalance(newBalance);
-                            trans.setTransactionStatus("done");
-                            
-                            /* System.out.println("\n DEBUG : Server.processTransactions() - Obtaining balance from account" + trans.getAccountNumber()); */
-					} 
+     public boolean processTransactions(Transactions trans){
+        int accIndex;
+        double newBalance;
 
-            	
-        	//	 while (Network.getOutBufferStatus().equals("full")) 
-        	//	 { 
-        	//		 Thread.yield();		/* Yield the cpu if the network output buffer is full */
-        	//	 }
-        		
-        		 /* System.out.println("\n DEBUG : Server.processTransactions() - transferring out account " + trans.getAccountNumber()); */
-        		 
-        		 Network.transferOut(trans);                            		/* Transfer a completed transaction from the server to the network output buffer */
-        		 setNumberOfTransactions( (getNumberOfTransactions() +  1) ); 	/* Count the number of transactions processed */
-        	 }
-         }
-         
-         /* System.out.println("\n DEBUG : Server.processTransactions() - " + getNumberOfTransactions() + " accounts updated"); */
-              
-         return true;
-     }
-         
+        accIndex = findAccount(trans.getAccountNumber());
+
+        if (trans.getOperationType().equals("DEPOSIT"))
+        {
+            newBalance = deposit(accIndex, trans.getTransactionAmount());
+            trans.setTransactionBalance(newBalance);
+            trans.setTransactionStatus("done");
+        }
+        else if (trans.getOperationType().equals("WITHDRAW"))
+        {
+            newBalance = withdraw(accIndex, trans.getTransactionAmount());
+            trans.setTransactionBalance(newBalance);
+            trans.setTransactionStatus("done");
+        }
+        else if (trans.getOperationType().equals("QUERY"))
+        {
+            newBalance = query(accIndex);
+            trans.setTransactionBalance(newBalance);
+            trans.setTransactionStatus("done");
+        }
+
+        Network.transferOut(trans);
+        setNumberOfTransactions(getNumberOfTransactions() + 1);
+
+        return true;
+    }    
     /** 
      * Processing of a deposit operation in an account
      * 
@@ -427,40 +388,38 @@ public class Server extends Thread {
       
     public void run() {  
         Transactions trans = new Transactions();
-    	long serverStartTime, serverEndTime;
-        
-        // Record thread start time
+        long serverStartTime, serverEndTime;
+
         serverStartTime = System.currentTimeMillis();
 
-	    /* System.out.println("\n DEBUG : Server.run() - starting server thread " + getServerThreadId() + " " + Network.getServerConnectionStatus()); */
-    	
-        // Execution loop
-        while (!(Network.getServerConnectionStatus().equals("disconnected"))) {
-            // Yield CPU to alow other threads to run
-            Thread.yield();
+        while (!Network.getClientConnectionStatus().equals("disconnected")
+                || !Network.getInBufferStatus().equals("empty")) {
 
-            // Transaction retrieval/processing attemot
-            if (Network.transferIn(trans)) {
-                // Yield if successful 
-                Thread.yield();
+            if (!Network.getInBufferStatus().equals("empty")) {
+                Network.transferIn(trans);
                 processTransactions(trans);
+            }
+            else {
+                Thread.yield();
             }
         }
 
-        // Update thread status
-        if (getServerThreadId().equals("Thread1")) {
+        if (getServerThreadId().equals("Thread 1")) {
             setServerThreadRunningStatus1("terminated");
         }
         else {
             setServerThreadRunningStatus2("terminated");
         }
 
-        // Record thread end time
+        if (getServerThreadRunningStatus1().equals("terminated") &&
+            getServerThreadRunningStatus2().equals("terminated")) {
+            Network.disconnect(Network.getServerIP());
+        }
+
         serverEndTime = System.currentTimeMillis();
 
-        // Display thread net runtime
-        System.out.println("\n Terminating server thread " + getServerThreadId() + " - Running time: " + (serverEndTime - serverStartTime) + " milliseconds");
-	
+        System.out.println("\n Terminating server thread " + getServerThreadId()
+                + " - Running time: " + (serverEndTime - serverStartTime) + " milliseconds");
     }
 }
 

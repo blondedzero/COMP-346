@@ -216,41 +216,22 @@ public class Client extends Thread {
      * @param
      */
     public void run() {   
-    	Transactions transact = new Transactions();
-    	long sendClientStartTime, sendClientEndTime, receiveClientStartTime, receiveClientEndTime;
+    Transactions transact = new Transactions();
+    long startTime, endTime;
 
-        if (clientOperation.equals("sending")) {
-            sendClientStartTime = System.currentTimeMillis();
-            
-            // Loop until all transactions are sent
-            int transactionsSent = 0;
-            while (transactionsSent < maxNbTransactions) {
-                sendTransactions();
-                transactionsSent++;
-                Thread.yield();
-            }
-
-            Network.disconnect(Network.getClientIP());
-            sendClientEndTime = System.currentTimeMillis();
-            System.out.println("\n Terminating client sending thread - Running time: " + (sendClientEndTime - sendClientStartTime));
-        }
-     
-        else if (clientOperation.equals("receiving")) {
-            receiveClientStartTime = System.currentTimeMillis();
-            
-            // Loop until all transactions are received
-            int transactionsReceived = 0;
-            while (transactionsReceived < maxNbTransactions) {
-                receiveTransactions(transact);
-                transactionsReceived++;
-                Thread.yield();
-            }
-
-            Network.disconnect(Network.getClientIP());
-            Network.disconnect(Network.getServerIP());
-            receiveClientEndTime = System.currentTimeMillis();
-            System.out.println("\n Terminating client receiving thread - Running time: " +  (receiveClientEndTime - receiveClientStartTime));
-        }   
+    if (clientOperation.equals("sending")) {
+        startTime = System.currentTimeMillis();
+        sendTransactions();
+        Network.disconnect(Network.getClientIP());
+        endTime = System.currentTimeMillis();
+        System.out.println("\n Terminating client sending thread - Running time: " + (endTime - startTime));
     }
-                
+    else if (clientOperation.equals("receiving")) {
+        startTime = System.currentTimeMillis();
+        receiveTransactions(transact);
+        Network.disconnect(Network.getServerIP());
+        endTime = System.currentTimeMillis();
+        System.out.println("\n Terminating client receiving thread - Running time: " + (endTime - startTime));
+        }   
+    }         
 }
