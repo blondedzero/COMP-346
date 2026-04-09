@@ -98,18 +98,16 @@ public class Philosopher extends BaseThread
 			think();
 
 			/*
-			 * TODO:
 			 * A decision is made at random whether this particular
 			 * philosopher is about to say something terribly useful.
 			 */
-			if(true == false)
-			{
-				// Some monitor ops down here...
+			if (Math.random() < 0.5) {
+				Thread.yield();
 				talk();
-				// ...
+				Thread.yield();
 			}
 
-			yield();
+			Thread.yield();
 		}
 	} // run()
 
@@ -125,7 +123,11 @@ public class Philosopher extends BaseThread
 			"You know, true is false and false is true if you think of it",
 			"2 + 2 = 5 for extremely large values of 2...",
 			"If thee cannot speak, thee must be silent",
-			"My number is " + getTID() + ""
+			"My number is " + getTID() + "",
+			"To be or not to be? Who cares? I'm hungry.",	// added by NC
+			"The cake is a lie.",	// added by NC
+			"sudo apt update && sudo apt upgrade rules.",	// added by NC
+			"Linux is love, Linux is life."	// added by NC
 		};
 
 		System.out.println
